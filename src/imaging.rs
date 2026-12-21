@@ -349,10 +349,21 @@ impl Imaging {
             * (self._c_.N_SIDE_LENSLET * self._c_.BIN_IMAGE) as f32;
         self
     } */
+    /// Returns the angular size of a pixel of the lenslet images, before binning
+    ///
+    /// The lenslets overlap by one pixel of the pupil sampling:
+    /// a lenslet is sampled with `N_PX_PUPIL` pixels, `n_px_lenslet+1`, but the lenslet pitch is `n_px_lenslet` pixels.
+    /// The DFT of size `dft_osf*N_PX_PUPIL` then gives a pixel of `λ/(dft_osf*d)*(N_PX_PUPIL-1)/N_PX_PUPIL`,
+    /// with `d` the lenslet size.
+    fn dft_pixel_scale(&self, src: &Source) -> f32 {
+        let n = self._c_.N_PX_PUPIL as f64;
+        (src.wavelength() / src.pupil_size / self.dft_osf as f64
+            * self._c_.N_SIDE_LENSLET as f64
+            * (n - 1.) / n) as f32
+    }
     /// Returns the detector pixel scale
     pub fn pixel_scale(&self, src: &Source) -> f32 {
-        (src.wavelength() / src.pupil_size / self.dft_osf as f64) as f32
-            * (self._c_.N_SIDE_LENSLET * self._c_.BIN_IMAGE) as f32
+        self.dft_pixel_scale(src) * self._c_.BIN_IMAGE as f32
     }
     /// Returns the lenslet field-of-view
     pub fn field_of_view(&self, src: &Source) -> f32 {
@@ -380,8 +391,7 @@ impl Imaging {
                     (x.hypot(y), y.atan2(x))
                 })
                 .unzip();
-            self._c_.pixel_scale = (src.wavelength() / src.pupil_size / self.dft_osf as f64) as f32
-                * (self._c_.N_SIDE_LENSLET) as f32;
+            self._c_.pixel_scale = self.dft_pixel_scale(src);
             self._c_.absolute_pointing = 1;
             self._c_
                 .set_pointing_direction(zen.as_mut_ptr(), azi.as_mut_ptr());
